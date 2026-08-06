@@ -37,9 +37,9 @@ export default function AdminResetPasswordPage() {
     setConfirmOpen(true);
   }
 
-  function handleConfirmReset() {
+  async function handleConfirmReset() {
     try {
-      changePassword(password);
+      await changePassword(password);
       setConfirmOpen(false);
       setPassword('');
       setConfirmPassword('');

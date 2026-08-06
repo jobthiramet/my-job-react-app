@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import NavBar from '../components/NavBar';
 import { useAuth } from '../context/AuthContext';
-import { authenticateUser } from '../data/users';
 import { validateLoginForm } from '../utils/loginValidation';
 
 const initialForm = {
@@ -16,6 +15,7 @@ export default function LoginPage() {
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -32,7 +32,7 @@ export default function LoginPage() {
     }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const validationErrors = validateLoginForm(form);
@@ -43,15 +43,17 @@ export default function LoginPage() {
       return;
     }
 
-    const user = authenticateUser(form.email, form.password);
+    setLoading(true);
+    setFormError('');
 
-    if (!user) {
-      setFormError('Invalid email or password.');
-      return;
+    try {
+      await login(form.email, form.password);
+      navigate('/');
+    } catch (err) {
+      setFormError(err.message || 'Invalid email or password.');
+    } finally {
+      setLoading(false);
     }
-
-    login(user);
-    navigate('/');
   }
 
   return (
@@ -71,6 +73,7 @@ export default function LoginPage() {
                   placeholder="Email"
                   value={form.email}
                   onChange={handleChange}
+                  disabled={loading}
                 />
                 {errors.email && <p className="field-error">{errors.email}</p>}
               </div>
@@ -89,13 +92,16 @@ export default function LoginPage() {
                   placeholder="Password"
                   value={form.password}
                   onChange={handleChange}
+                  disabled={loading}
                 />
                 {errors.password && <p className="field-error">{errors.password}</p>}
               </div>
 
               {formError && <p className="form-error">{formError}</p>}
 
-              <button type="submit" className="auth-submit">Log in</button>
+              <button type="submit" className="auth-submit" disabled={loading}>
+                {loading ? 'Logging in...' : 'Log in'}
+              </button>
             </form>
             <p className="auth-footer">
               Don&apos;t have any account? <Link to="/signup">Sign up</Link>

@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import NavBar from '../components/NavBar';
 import { useAuth } from '../context/AuthContext';
 
 export default function ResetPasswordPage() {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { user, loading, changePassword } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  if (!user) {
+  if (!loading && !user) {
     return <Navigate to="/login" replace />;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setMessage('');
     setError('');
@@ -29,9 +31,19 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    setMessage('Password reset is saved locally for this demo.');
-    setPassword('');
-    setConfirmPassword('');
+    setSaving(true);
+
+    try {
+      await changePassword(password);
+      setMessage('Password updated successfully.');
+      setPassword('');
+      setConfirmPassword('');
+      window.setTimeout(() => navigate('/login'), 1200);
+    } catch (err) {
+      setError(err.message || 'Unable to update password.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -49,6 +61,7 @@ export default function ResetPasswordPage() {
                   type="password"
                   placeholder="New password"
                   value={password}
+                  disabled={saving || loading}
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </div>
@@ -59,13 +72,14 @@ export default function ResetPasswordPage() {
                   type="password"
                   placeholder="Confirm password"
                   value={confirmPassword}
+                  disabled={saving || loading}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                 />
               </div>
               {error && <p className="form-error">{error}</p>}
               {message && <p className="form-success">{message}</p>}
-              <button type="submit" className="auth-submit">
-                Update password
+              <button type="submit" className="auth-submit" disabled={saving || loading}>
+                {saving ? 'Updating...' : 'Update password'}
               </button>
             </form>
           </div>

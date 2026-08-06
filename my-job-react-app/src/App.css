@@ -1188,6 +1188,15 @@
     margin-bottom: 16px;
   }
 
+  .profile-avatar-img {
+    object-fit: cover;
+    padding: 0;
+  }
+
+  .profile-card .profile-logout {
+    margin-top: 12px;
+  }
+
   .profile-title {
     margin-bottom: 8px;
   }

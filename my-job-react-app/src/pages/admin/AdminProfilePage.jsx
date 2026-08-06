@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Toast from '../../components/admin/Toast';
 import { useAuth } from '../../context/AuthContext';
+import { getRoleLabel } from '../../data/users';
+import { validateAvatarFile } from '../../lib/uploadAvatar';
 
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80';
@@ -13,8 +15,31 @@ export default function AdminProfilePage() {
     email: user?.email || '',
     avatar: user?.avatar || '',
   });
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(user?.avatar || '');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm({
+      name: user.name || '',
+      username: user.username || '',
+      email: user.email || '',
+      avatar: user.avatar || '',
+    });
+    if (!avatarFile) {
+      setPreviewUrl(user.avatar || '');
+    }
+  }, [user, avatarFile]);
+
+  useEffect(() => {
+    if (!avatarFile) return undefined;
+    const objectUrl = URL.createObjectURL(avatarFile);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [avatarFile]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -24,22 +49,20 @@ export default function AdminProfilePage() {
 
   function handleAvatarChange(event) {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setError('Please upload an image file for your profile picture.');
+    const validationError = validateAvatarFile(file);
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setForm((current) => ({ ...current, avatar: String(reader.result || '') }));
-      setError('');
-    };
-    reader.readAsDataURL(file);
+    setAvatarFile(file);
+    setError('');
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError('');
 
@@ -53,11 +76,13 @@ export default function AdminProfilePage() {
       return;
     }
 
+    setSaving(true);
+
     try {
-      const saved = updateProfile({
+      const saved = await updateProfile({
         name: form.name,
         username: form.username,
-        avatar: form.avatar,
+        avatarFile: avatarFile || undefined,
       });
       setForm({
         name: saved.name || '',
@@ -65,9 +90,13 @@ export default function AdminProfilePage() {
         email: saved.email || '',
         avatar: saved.avatar || '',
       });
+      setPreviewUrl(saved.avatar || '');
+      setAvatarFile(null);
       setToast('Profile updated successfully.');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -85,7 +114,7 @@ export default function AdminProfilePage() {
       <form className="admin-form admin-form-narrow" onSubmit={handleSubmit}>
         <div className="admin-profile-avatar-block">
           <img
-            src={form.avatar || DEFAULT_AVATAR}
+            src={previewUrl || form.avatar || DEFAULT_AVATAR}
             alt={form.name || 'Profile'}
             className="admin-profile-avatar"
           />
@@ -94,8 +123,9 @@ export default function AdminProfilePage() {
             <input
               id="avatar"
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/gif,image/webp"
               onChange={handleAvatarChange}
+              disabled={saving}
             />
           </div>
         </div>
@@ -108,6 +138,7 @@ export default function AdminProfilePage() {
             type="text"
             value={form.name}
             onChange={handleChange}
+            disabled={saving}
           />
         </div>
 
@@ -119,6 +150,7 @@ export default function AdminProfilePage() {
             type="text"
             value={form.username}
             onChange={handleChange}
+            disabled={saving}
           />
         </div>
 
@@ -129,13 +161,13 @@ export default function AdminProfilePage() {
 
         <div className="admin-field">
           <label>Role</label>
-          <input type="text" value="Admin" disabled />
+          <input type="text" value={getRoleLabel(user?.role)} disabled />
         </div>
 
         {error && <p className="admin-form-error">{error}</p>}
 
-        <button type="submit" className="admin-primary-btn">
-          Save changes
+        <button type="submit" className="admin-primary-btn" disabled={saving}>
+          {saving ? 'Saving...' : 'Save changes'}
         </button>
       </form>
     </div>

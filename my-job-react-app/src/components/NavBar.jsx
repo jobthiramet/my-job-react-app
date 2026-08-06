@@ -38,9 +38,9 @@ export default function NavBar() {
     setMenuOpen(false);
   }, [user]);
 
-  function handleLogout() {
+  async function handleLogout() {
     setMenuOpen(false);
-    logout();
+    await logout();
     navigate('/');
   }
 

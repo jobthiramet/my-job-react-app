@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import NavBar from '../components/NavBar';
-import { findUserByEmail } from '../data/users';
-import { sendPasswordToEmail } from '../data/passwordMail';
+import { useAuth } from '../context/AuthContext';
 import { validateForgotEmailForm } from '../utils/forgotPasswordValidation';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [sentMail, setSentMail] = useState(null);
+  const [sentTo, setSentTo] = useState('');
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -23,29 +23,22 @@ export default function ForgotPasswordPage() {
       return;
     }
 
-    const user = findUserByEmail(email);
-    if (!user) {
-      setErrors({});
-      setFormError('No account found with this email.');
-      return;
-    }
-
     setErrors({});
     setIsSending(true);
 
     try {
-      const message = await sendPasswordToEmail(user);
-      setSentMail(message);
+      const result = await requestPasswordReset(email);
+      setSentTo(result.email);
     } catch (err) {
       setFormError(
-        err.message || 'Unable to send the password email. Please try again.',
+        err.message || 'Unable to send the password reset email. Please try again.',
       );
     } finally {
       setIsSending(false);
     }
   }
 
-  if (sentMail) {
+  if (sentTo) {
     return (
       <div className="auth-page">
         <div className="app-container">
@@ -54,22 +47,9 @@ export default function ForgotPasswordPage() {
             <div className="auth-card">
               <h1 className="auth-title">Check your email</h1>
               <p className="auth-subtitle">
-                We sent a message to <strong>{sentMail.to}</strong>. Please
-                check your inbox (and spam folder).
+                We sent a password reset link to <strong>{sentTo}</strong>. Open
+                the email and follow the link to set a new password.
               </p>
-
-              <div className="demo-mail-preview" aria-live="polite">
-                <p className="demo-mail-label">Important</p>
-                <p className="demo-mail-body">
-                  If this is the <strong>first time</strong> you request a
-                  password for this address, FormSubmit will first send an{' '}
-                  <strong>activation email</strong>. Open it, click Activate /
-                  Confirm, then come back here and press{' '}
-                  <strong>Send password to email</strong> again. After that, the
-                  real password email will arrive.
-                </p>
-              </div>
-
               <button
                 type="button"
                 className="auth-submit"
@@ -81,7 +61,8 @@ export default function ForgotPasswordPage() {
                 type="button"
                 className="auth-secondary-btn"
                 onClick={() => {
-                  setSentMail(null);
+                  setSentTo('');
+                  setEmail('');
                 }}
               >
                 Send again
@@ -101,8 +82,7 @@ export default function ForgotPasswordPage() {
           <div className="auth-card">
             <h1 className="auth-title">Forgot password</h1>
             <p className="auth-subtitle">
-              Enter your account email and we will send your password to that
-              inbox.
+              Enter your account email and we will send a password reset link.
             </p>
             <form className="auth-form" onSubmit={handleSubmit} noValidate>
               <div className={`form-field ${errors.email ? 'has-error' : ''}`}>
@@ -132,7 +112,7 @@ export default function ForgotPasswordPage() {
               {formError && <p className="form-error">{formError}</p>}
 
               <button type="submit" className="auth-submit" disabled={isSending}>
-                {isSending ? 'Sending...' : 'Send password to email'}
+                {isSending ? 'Sending...' : 'Send reset link'}
               </button>
             </form>
             <p className="auth-footer">

@@ -10,6 +10,9 @@ export default function SignUpSuccessPage() {
     return <Navigate to="/signup" replace />;
   }
 
+  const needsEmailConfirmation = Boolean(location.state?.needsEmailConfirmation);
+  const email = location.state?.email;
+
   return (
     <div className="auth-page">
       <div className="app-container">
@@ -20,8 +23,22 @@ export default function SignUpSuccessPage() {
               <Check className="success-check" />
             </div>
             <h1 className="success-title">Registration success</h1>
-            <Link to="/" className="success-continue">
-              Continue
+            {needsEmailConfirmation ? (
+              <p className="auth-subtitle">
+                We sent a confirmation link
+                {email ? (
+                  <>
+                    {' '}
+                    to <strong>{email}</strong>
+                  </>
+                ) : null}
+                . Please verify your email before logging in.
+              </p>
+            ) : (
+              <p className="auth-subtitle">Your account is ready. You can continue.</p>
+            )}
+            <Link to={needsEmailConfirmation ? '/login' : '/'} className="success-continue">
+              {needsEmailConfirmation ? 'Go to log in' : 'Continue'}
             </Link>
           </div>
         </main>

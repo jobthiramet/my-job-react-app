@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import NavBar from '../components/NavBar';
 import { useAuth } from '../context/AuthContext';
-import { getRegisteredUsers, registerUser } from '../data/users';
 import { validateSignUpForm } from '../utils/signUpValidation';
 
 const initialForm = {
@@ -14,14 +13,17 @@ const initialForm = {
 
 export default function SignUpPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { signUp } = useAuth();
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
 
     setForm((current) => ({ ...current, [name]: value }));
+    setFormError('');
 
     if (errors[name]) {
       setErrors((current) => {
@@ -32,25 +34,38 @@ export default function SignUpPage() {
     }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    const validationErrors = validateSignUpForm(form, getRegisteredUsers());
+    const validationErrors = validateSignUpForm(form, []);
 
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
-    const newUser = registerUser({
-      name: form.name.trim(),
-      username: form.username.trim(),
-      email: form.email.trim(),
-      password: form.password,
-    });
+    setLoading(true);
+    setFormError('');
 
-    login(newUser);
-    navigate('/signup/success', { state: { fromSignUp: true } });
+    try {
+      const result = await signUp({
+        name: form.name,
+        username: form.username,
+        email: form.email,
+        password: form.password,
+      });
+      navigate('/signup/success', {
+        state: {
+          fromSignUp: true,
+          needsEmailConfirmation: Boolean(result?.needsEmailConfirmation),
+          email: form.email.trim(),
+        },
+      });
+    } catch (err) {
+      setFormError(err.message || 'Unable to create account.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -70,6 +85,7 @@ export default function SignUpPage() {
                   placeholder="Full name"
                   value={form.name}
                   onChange={handleChange}
+                  disabled={loading}
                 />
                 {errors.name && <p className="field-error">{errors.name}</p>}
               </div>
@@ -83,6 +99,7 @@ export default function SignUpPage() {
                   placeholder="Username"
                   value={form.username}
                   onChange={handleChange}
+                  disabled={loading}
                 />
                 {errors.username && <p className="field-error">{errors.username}</p>}
               </div>
@@ -96,6 +113,7 @@ export default function SignUpPage() {
                   placeholder="Email"
                   value={form.email}
                   onChange={handleChange}
+                  disabled={loading}
                 />
                 {errors.email && <p className="field-error">{errors.email}</p>}
               </div>
@@ -109,11 +127,16 @@ export default function SignUpPage() {
                   placeholder="Password"
                   value={form.password}
                   onChange={handleChange}
+                  disabled={loading}
                 />
                 {errors.password && <p className="field-error">{errors.password}</p>}
               </div>
 
-              <button type="submit" className="auth-submit">Sign up</button>
+              {formError && <p className="form-error">{formError}</p>}
+
+              <button type="submit" className="auth-submit" disabled={loading}>
+                {loading ? 'Creating account...' : 'Sign up'}
+              </button>
             </form>
             <p className="auth-footer">
               Already have an account? <Link to="/login">Log in</Link>

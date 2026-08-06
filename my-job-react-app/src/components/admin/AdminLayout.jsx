@@ -79,8 +79,8 @@ export default function AdminLayout() {
 
   const navItems = allNavItems.filter((item) => item.visible(user));
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout();
     navigate('/');
   }
 
